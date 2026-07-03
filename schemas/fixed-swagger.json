@@ -1,0 +1,43 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "demoapi",
+    "version": "1.0.0"
+  },
+  "basePath": "/api/v1",
+  "paths": {
+    "/tools": {
+      "get": {
+        "produces": ["application/json"],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "schema": { "$ref": "#/definitions/WidgetMap" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "KeyValue": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "KeyValueList": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/KeyValue" }
+    },
+    "WidgetMap": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/KeyValueList" }
+        }
+      }
+    }
+  }
+}

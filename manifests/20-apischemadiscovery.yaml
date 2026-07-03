@@ -1,0 +1,19 @@
+# The customer's actual discovery resource (from devops-apps.txt), namespace
+# templated to __NS__ (install.sh substitutes it; default zd9137).
+# The schema reporter formats the target as "<namespace>/<name>", so this
+# reproduces the ticket's target: <NS>/demo-api.
+apiVersion: portal.gloo.solo.io/v1
+kind: ApiSchemaDiscovery
+metadata:
+  name: demo-api
+  namespace: __NS__
+spec:
+  openapi:
+    fetchEndpoint:
+      url: "http://demo-app.__NS__.svc.cluster.local:8080/api/v1/swagger"
+  servedBy:
+    - port: 8080
+      targetRef:
+        kind: Service
+        name: demo-app
+        namespace: __NS__

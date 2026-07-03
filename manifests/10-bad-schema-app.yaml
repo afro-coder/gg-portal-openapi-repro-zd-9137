@@ -1,0 +1,92 @@
+# Demo backend that serves a synthetic OFFENDING OpenAPI doc
+# (schemas/bad-swagger.json by default) at /api/v1/swagger.
+#
+# The schema is served from a ConfigMap named `demo-schema`, which install.sh
+# creates from the file named by $SCHEMA (default schemas/bad-swagger.json) with
+# `kubectl create configmap --from-file`. This file only holds the nginx config +
+# Deployment + Service.
+#
+# When Gloo's ApiSchemaDiscovery scrapes this endpoint it runs the swagger 2.0 ->
+# OpenAPI 3.0 conversion (kin-openapi openapi2conv.ToV3), which on Gloo GW 1.20.x
+# (kin-openapi v0.131.0) fails to rewrite the #/definitions/KeyValue ref sitting at
+# WidgetMap.entries (additionalProperties -> items -> $ref), producing:
+#
+#   failed to resolve "definitions" in fragment in URI:
+#   "#/definitions/KeyValue": struct field "definitions" not found
+#
+# Namespace is omitted so everything lands in the namespace you apply into.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-nginx
+  labels:
+    app: demo-app
+    demo: zd9137
+data:
+  # nginx serves the mounted schema as application/json on ANY path, so the exact
+  # scrape path (/api/v1/swagger) resolves correctly.
+  default.conf: |
+    server {
+      listen 8080;
+      location / {
+        default_type application/json;
+        root /www;
+        try_files /swagger.json =404;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-app
+  labels:
+    app: demo-app
+    demo: zd9137
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo-app
+  template:
+    metadata:
+      labels:
+        app: demo-app
+        demo: zd9137
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: nginxconf
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: schema
+              mountPath: /www/swagger.json
+              subPath: swagger.json
+      volumes:
+        - name: nginxconf
+          configMap:
+            name: demo-nginx
+        - name: schema
+          # Created by install.sh from $SCHEMA (default schemas/bad-swagger.json)
+          configMap:
+            name: demo-schema
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app
+  labels:
+    app: demo-app
+    demo: zd9137
+spec:
+  selector:
+    app: demo-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

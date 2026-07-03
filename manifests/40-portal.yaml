@@ -1,0 +1,15 @@
+# A Portal that selects the ApiProduct. Needed for the INLINE variant: it makes
+# the portal plugin stitch the ApiProduct's ApiDoc(s), which is where an inline
+# swagger-2.0 ApiDoc gets converted to OpenAPI 3.0 — and where the kin-openapi
+# bug fires (portal/stitch_schema.go). __NS__ is substituted by inline-apidoc.sh.
+apiVersion: portal.gloo.solo.io/v1
+kind: Portal
+metadata:
+  name: portal-developer
+  namespace: __NS__
+spec:
+  visibility:
+    public: true
+  apiProducts:
+    - name: demo-api
+      namespace: __NS__

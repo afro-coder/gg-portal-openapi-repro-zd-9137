@@ -1,0 +1,27 @@
+# Gloo Gateway 1.20.x Enterprise (Kubernetes Gateway API) values for the zd-9137
+# Portal schema-discovery reproducer. Kube Gateway + Portal enabled; the legacy
+# Edge gatewayProxy and the optional observability stack are disabled to keep the
+# install small. Based on the GG 1.20 quickstart + portal setup docs.
+gloo:
+  gatewayProxies:
+    gatewayProxy:
+      disabled: true
+  gloo:
+    disableLeaderElection: true
+  kubeGateway:
+    enabled: true
+    # Enables the Portal plugin + Portal CRDs/RBAC and deploys the portal server.
+    # The portal plugin is what invokes the API-discovery (schema reporter) code
+    # that fails on the offending swagger doc.
+    portal:
+      enabled: true
+gloo-fed:
+  enabled: false
+  glooFedApiserver:
+    enable: false
+grafana:
+  defaultInstallationEnabled: false
+observability:
+  enabled: false
+prometheus:
+  enabled: false

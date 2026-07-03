@@ -1,0 +1,79 @@
+# Kubernetes Gateway API + Portal wiring, mirroring the customer's devops-apps.txt.
+# This makes the reproducer a faithful Gateway-API Portal setup and reproduces the
+# downstream symptom too: the ApiProduct fails with
+#   "no api doc found for HTTPRoute demo-api.<NS>"
+# because ApiSchemaDiscovery never produced an ApiDoc (the swagger 2.0->3.0
+# conversion fails). __NS__ is substituted by install.sh (default zd9137).
+---
+# Gateway (Kube Gateway API). Customer's HTTPRoute attaches to a Gateway named
+# "http"; here we create it in the same namespace to keep everything scoped.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: http
+  namespace: __NS__
+spec:
+  gatewayClassName: gloo-gateway
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+# HTTPRoute exposing the app (mirrors the customer's; RouteOption filters for
+# retry/timeout/cors are omitted as they're irrelevant to schema discovery).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-api
+  namespace: __NS__
+spec:
+  hostnames:
+    - demo.example.com
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: http
+      namespace: __NS__
+  rules:
+    - matches:
+        - method: GET
+          path: { type: PathPrefix, value: /api/v1/ }
+      backendRefs:
+        - group: ''
+          kind: Service
+          name: demo-app
+          namespace: __NS__
+          port: 8080
+          weight: 1
+---
+# ApiProduct referencing the HTTPRoute (mirrors the customer's). Its status goes
+# to approval: FAILED "no api doc found for HTTPRoute ..." until discovery succeeds.
+apiVersion: portal.gloo.solo.io/v1
+kind: ApiProduct
+metadata:
+  name: demo-api
+  namespace: __NS__
+  labels:
+    expose-portal: "true"
+spec:
+  displayName: devops-demo-app
+  id: demo-app
+  versions:
+    - apiVersion: v1
+      customMetadata:
+        compatibility: None
+        lifecyclePhase: Generally Available
+      openapiMetadata:
+        contact: support@example.com
+        description: Demo API for the zd-9137 reproducer
+        license: Proprietary
+        termsOfService: Internal use only.
+        title: Demo API
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: demo-api
+          namespace: __NS__
